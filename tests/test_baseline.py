@@ -12,9 +12,13 @@ VECTORS = json.loads((ROOT / "data" / "vectors" / "aes-ctr.json").read_text())
 KEY = "2b7e151628aed2a6abf7158809cf4f3c"
 CTR = "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
 
-variant = pytest.mark.parametrize(
-    "name", [pytest.param(n, marks=pytest.mark.skipif(not b.exists(), reason=f"brak {b.name}"))
-             for n, b in BINS.items()])
+
+@pytest.fixture(params=list(BINS))
+def name(request):
+    """Kazdy test leci dla obu programow; niezbudowany jest pomijany osobno."""
+    if not BINS[request.param].exists():
+        pytest.skip(f"brak {BINS[request.param].name}")
+    return request.param
 
 
 def run(tmp_path, name, data, key=KEY, ctr=CTR, buffer=1 << 20):
@@ -34,7 +38,6 @@ def pattern(n):
     return bytes((i * 131 + 7) % 256 for i in range(n))
 
 
-@variant
 @pytest.mark.parametrize("v", VECTORS, ids=[v["name"] for v in VECTORS])
 def test_published_vectors(tmp_path, name, v):
     proc, out = run(tmp_path, name, bytes.fromhex(v["plaintext"]), v["key"], v["counter"])
@@ -43,7 +46,6 @@ def test_published_vectors(tmp_path, name, v):
 
 
 # 0: pusty plik; 1, 15, 17: niepelny blok; 4096 + 5: niepelny blok po kilku buforach
-@variant
 @pytest.mark.parametrize("buffer", [16, 1024, 1 << 20])
 @pytest.mark.parametrize("size", [0, 1, 15, 16, 17, 4096 + 5, 300_000])
 def test_matches_library_and_round_trips(tmp_path, name, size, buffer):
@@ -56,7 +58,6 @@ def test_matches_library_and_round_trips(tmp_path, name, size, buffer):
     assert dec == data
 
 
-@variant
 def test_counter_carry_across_64_bits(tmp_path, name):
     # przeniesienie z dolnych 64 bitow licznika do gornych w srodku pliku
     ctr = "00" * 8 + "ff" * 7 + "fe"
@@ -65,7 +66,6 @@ def test_counter_carry_across_64_bits(tmp_path, name):
     assert enc == ref(data, ctr=ctr)
 
 
-@variant
 def test_counter_wraparound_is_rejected(tmp_path, name):
     # 2 bloki od licznika 2^128 - 1: drugi dostalby licznik 0
     proc, _ = run(tmp_path, name, pattern(32), ctr="ff" * 16)
