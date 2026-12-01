@@ -1,0 +1,7 @@
+- platform: macOS-27.2.1-arm64-arm-64bit
+- machine: arm64
+- logical_cpus: 10
+- python: 3.9.6
+- hostfile: brak (jedna maszyna)
+- weights: rowne
+- mpirun: mpirun (Open MPI) 5.0.11
