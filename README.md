@@ -1,4 +1,4 @@
-# AES-CTR – równoległe szyfrowanie plików (PRiR, projekt C01)
+# AES-CTR - równoległe szyfrowanie plików (PRiR, projekt C01)
 
 Równoległe szyfrowanie/deszyfrowanie plików AES-CTR w trzech wersjach: **OpenMP**, **MPI**, **CUDA**, ze wspólnym kodem w `src/common/`. Wszystko uruchamiamy w Dockerze (CUDA 12.4 + Ubuntu 22.04, gcc, OpenMPI, Python 3).
 
@@ -7,30 +7,34 @@ Równoległe szyfrowanie/deszyfrowanie plików AES-CTR w trzech wersjach: **Open
 | Element | Stan |
 |---|---|
 | `src/common/` (AES-128/192/256, CLI, I/O, czas, GB/s) | gotowe, zweryfikowane z `cryptography` |
+| `src/seq/main.c` (wersja sekwencyjna, referencja) i `src/openssl/main.c` (punkt odniesienia OpenSSL) | gotowe; testy w `tests/test_baseline.py`, pomiary w sekcji 4.8 |
 | `src/cuda/main.cu` | gotowe: tryb pojedynczy i podwójne buforowanie (`--double 1`) |
 | `src/openmp/main.c` | gotowe: tryb pojedynczy i podwójne buforowanie (`--double 1`); testy w `tests/test_openmp.py` |
 | `src/mpi/main.c` | gotowe: procesy na jednej maszynie i kilka maszyn (hostfile, wagi rang); testy w `tests/test_mpi.py`; pomiar na BeagleBone do zrobienia (sekcja 4.7) |
 | Dane testowe, wektory NIST/RFC, `verify.py`, skrypt `run_all.sh` | gotowe |
 | Benchmarki OpenMP (`python/bench_openmp.py`, `python/plot_openmp.py`) | gotowe (sekcja 4.5) |
-| Testy i benchmarki CUDA (`tests/test_cuda.py`, `python/bench_cuda.py`, `python/plot_cuda.py`) | gotowe do uruchomienia (sekcja 4.6); wyniki do wygenerowania na GPU |
-| Benchmarki MPI, raport | do zrobienia |
+| Testy i benchmarki CUDA (`tests/test_cuda.py`, `python/bench_cuda.py`, `python/plot_cuda.py`) | gotowe (sekcja 4.6), wyniki z RTX 3060 |
+| Benchmarki MPI (`python/bench_mpi.py`, `python/plot_mpi.py`) | gotowe (sekcja 4.7), wyniki z Windowsa (`mpi_*`) i Maca (`mpi_Mac_*`) |
+| Pomiary sekwencyjne i OpenSSL na obu maszynach | do zrobienia (sekcja 4.8) |
+| Raport | w trakcie (Overleaf) |
 
 ## 2. Struktura
-- `src/common/` – wspólny kod: `aes_ctr.c` (AES-CTR), `cli.c` (argumenty), `fileio.c` (I/O z offsetem), `timer.c` (czas i raport GB/s)
-- `src/openmp/`, `src/mpi/`, `src/cuda/` – tylko kod równoległości danej wersji
-- `scripts/run_all.sh` – uruchamia wersje na wszystkich danych i sprawdza poprawność
-- `python/` – `gen_data.py` (dane), `verify.py` (weryfikacja z biblioteką)
-- `tests/` – testy środowiska i wektorów testowych
-- `data/` – pliki wejściowe (`*.bin` w `.gitignore`) i wektory `data/vectors/aes-ctr.json`
-- `results/` – wyniki (`run.txt` dopisuje `run_all.sh`); `report/` – raport
-- `Makefile` – buduje do `build/`
+- `src/common/` - wspólny kod: `aes_ctr.c` (AES-CTR), `cli.c` (argumenty), `fileio.c` (I/O z offsetem), `timer.c` (czas i raport GB/s)
+- `src/openmp/`, `src/mpi/`, `src/cuda/` - tylko kod równoległości danej wersji
+- `src/seq/` - wersja sekwencyjna na wspólnym kodzie (T(1) dla przyspieszenia), `src/openssl/` - ten sam potok na OpenSSL EVP
+- `scripts/run_all.sh` - uruchamia wersje na wszystkich danych i sprawdza poprawność
+- `python/` - `gen_data.py` (dane), `verify.py` (weryfikacja z biblioteką)
+- `tests/` - testy środowiska i wektorów testowych
+- `data/` - pliki wejściowe (`*.bin` w `.gitignore`) i wektory `data/vectors/aes-ctr.json`
+- `results/` - wyniki (`run.txt` dopisuje `run_all.sh`); `report/` - raport
+- `Makefile` - buduje do `build/`
 
 ## 3. Pierwsze uruchomienie
 
-### Wariant A: Docker (zalecany – pełne środowisko)
+### Wariant A: Docker (zalecany - pełne środowisko)
 Wymagania: uruchomiony Docker Desktop, sterownik NVIDIA z obsługą GPU w Dockerze (WSL2).
 ```
-docker compose build                  # tylko za pierwszym razem (kilka–kilkanaście minut)
+docker compose build                  # tylko za pierwszym razem (kilka-kilkanaście minut)
 docker compose run --rm dev           # powłoka w kontenerze (/workspace = ten folder)
 ```
 Dalsze komendy w tym README (`python3`, `make`, `bash`, `mpirun`) wpisujemy **w tej powłoce kontenera**, nie w PowerShellu.
@@ -50,7 +54,7 @@ python python/gen_data.py
 pytest tests/test_vectors.py
 ```
 
-## 4. Uruchamianie – od najprostszego
+## 4. Uruchamianie - od najprostszego
 
 ### 4.1. Jedna komenda: wszystko na wszystkich danych
 W kontenerze (buduje, uruchamia, deszyfruje i sprawdza każdy plik):
@@ -156,6 +160,15 @@ python3 python/plot_mpi.py results/mpi_nodes_bench.csv
 ```
 `mpi_phases.png` pokazuje koszt dystrybucji i zbierania względem szyfrowania.
 
+### 4.8. Wersja sekwencyjna i OpenSSL (punkt odniesienia)
+Obie działają w jednym wątku, z tym samym potokiem i raportem co pozostałe wersje. OpenSSL korzysta z akceleracji sprzętowej AES (AES-NI na x86, rozszerzenia ARMv8 na Apple Silicon). Na macOS potrzebny jest `brew install openssl@3` - Makefile sam znajdzie go przez `brew --prefix`.
+```
+make seq openssl
+pytest tests/test_baseline.py
+python python/bench_baseline.py --out results/baseline_Mac_bench.csv       # na Windowsie/Dockerze: baseline_Windows_bench.csv
+python python/plot_baseline.py results/baseline_Mac_bench.csv              # -> results/plots/baseline_Mac_*.png
+```
+
 ## 5. Dla piszących kod
 
 ### Kolejność wywołań funkcji z `src/common/`
@@ -167,7 +180,7 @@ file_open / file_read_at / file_write_at        // I/O z offsetem
 aes_ctr_xcrypt(&key, a.counter, first_block, in, out, len)   // first_block = offset/16
 stats_reset(&st); st.kernel_s += ...; stats_report(&st, "openmp", workers, a.buffer_size)
 ```
-Opisy funkcji są w nagłówkach `src/common/*.h`. Kroki 1–5 (konfiguracja, start pomiaru, pętla po partiach, koniec i raport, deszyfrowanie) opisują komentarze w `main` każdej wersji; `src/cuda/main.cu` jest działającym wzorcem.
+Opisy funkcji są w nagłówkach `src/common/*.h`. Kroki 1-5 (konfiguracja, start pomiaru, pętla po partiach, koniec i raport, deszyfrowanie) opisują komentarze w `main` każdej wersji; `src/cuda/main.cu` jest działającym wzorcem.
 
 
 ## 6. Wektory testowe
