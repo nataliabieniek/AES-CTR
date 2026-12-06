@@ -1,6 +1,6 @@
 """Wykresy i tabela zbiorcza z results/cuda_bench.csv (patrz bench_cuda.py).
 
-    python python/plot_cuda.py [CSV]     # -> results/plots/cuda_*.png, results/cuda_summary.csv
+    python python/plot_cuda.py [CSV]     # -> results/plots/<prefiks>_*.png, results/<prefiks>_summary.csv (prefiks z nazwy CSV)
 
 Punkty to mediany z powtorzen, wasy pokazuja min..max. Przepustowosc liczymy
 z bajtow i sekund (kolumny GB/s w CSV sa zaokraglone do 3 miejsc).
@@ -146,13 +146,13 @@ def write_summary(groups, out):
 def main():
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results" / "cuda_bench.csv"
     groups = load(src)
-    plots = src.parent / "plots"
-    plots.mkdir(exist_ok=True)
-    plot_throughput(groups, "buffer", "rozmiar partii (bufora)", plots / "cuda_buffer.png")
-    plot_throughput(groups, "filesize", "rozmiar pliku", plots / "cuda_filesize.png")
-    plot_phases(groups, plots / "cuda_phases.png")
-    write_summary(groups, src.with_name("cuda_summary.csv"))
-    print(f"wykresy: {plots}/cuda_*.png\ntabela:  {src.with_name('cuda_summary.csv')}")
+    prefix = src.stem.removesuffix("_bench")  # cuda_bench -> cuda, cuda_tmp_bench -> cuda_tmp
+    plots = src.parent / "plots"; plots.mkdir(exist_ok=True)
+    plot_throughput(groups, "buffer", "rozmiar partii (bufora)", plots / f"{prefix}_buffer.png")
+    plot_throughput(groups, "filesize", "rozmiar pliku", plots / f"{prefix}_filesize.png")
+    plot_phases(groups, plots / f"{prefix}_phases.png")
+    write_summary(groups, src.with_name(f"{prefix}_summary.csv"))
+    print(f"wykresy: {plots}/{prefix}_*.png\ntabela:  {src.with_name(prefix + '_summary.csv')}")
 
 
 if __name__ == "__main__":

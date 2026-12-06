@@ -1,0 +1,6 @@
+- platform: Linux-6.6.87.1-microsoft-standard-WSL2-x86_64-with-glibc2.35
+- machine: x86_64
+- logical_cpus: 6
+- python: 3.10.12
+- openssl_cli: OpenSSL 3.0.2 15 Mar 2022 (Library: OpenSSL 3.0.2 15 Mar 2022)
+- cpu: 12th Gen Intel(R) Core(TM) i7-12700F
