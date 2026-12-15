@@ -180,6 +180,13 @@ python python/bench_baseline.py --out results/baseline_Mac_bench.csv       # na 
 python python/plot_baseline.py results/baseline_Mac_bench.csv              # -> results/plots/baseline_Mac_*.png
 ```
 
+### 4.9. Porównanie wszystkich wersji
+Po zebraniu wyników wszystkich wersji z obu maszyn:
+```
+python python/plot_compare.py      # czas jądra i całego potoku dla pliku 100 MB -> results/plots/compare_times.png
+```
+Dla każdej wersji brana jest konfiguracja z najkrótszą medianą, osobno dla jądra i całego potoku.
+
 ## 5. Dla piszących kod
 
 ### Kolejność wywołań funkcji z `src/common/`

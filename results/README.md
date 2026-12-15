@@ -13,5 +13,6 @@ Każdy zestaw to surowe pomiary (`*_bench*.csv`, 5 przebiegów na konfigurację)
 | CUDA, porównanie obu serii | Windows | oba warianty | `plots/cuda_docker_compare_*.png` |
 | sekwencyjna i OpenSSL | Mac | dysk lokalny | `baseline_Mac_*`, `plots/baseline_Mac_*.png` |
 | sekwencyjna i OpenSSL | Windows | folder Windows zamontowany w kontenerze | `baseline_windows_inside_docker_*`, `plots/baseline_windows_inside_docker_*.png` |
+| wszystkie wersje, porównanie czasów | Mac i Windows | jak w wierszach powyżej | `plots/compare_times.png` |
 
 Pliki z nazwą `windows_inside_docker` pochodzą z kontenera Docker, ale tylko seria CUDA czytała dane z `/tmp`. Wersje sekwencyjna i OpenSSL czytały z zamontowanego folderu Windows (odczyt 100 MB ok. 0,24 s), tak jak OpenMP, MPI i pierwsza seria CUDA.
