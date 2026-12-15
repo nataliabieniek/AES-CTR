@@ -10,13 +10,15 @@ Równoległe szyfrowanie/deszyfrowanie plików AES-CTR w trzech wersjach: **Open
 | `src/seq/main.c` (wersja sekwencyjna, referencja) i `src/openssl/main.c` (punkt odniesienia OpenSSL) | gotowe; testy w `tests/test_baseline.py`, pomiary w sekcji 4.8 |
 | `src/cuda/main.cu` | gotowe: tryb pojedynczy i podwójne buforowanie (`--double 1`) |
 | `src/openmp/main.c` | gotowe: tryb pojedynczy i podwójne buforowanie (`--double 1`); testy w `tests/test_openmp.py` |
-| `src/mpi/main.c` | gotowe: procesy na jednej maszynie i kilka maszyn (hostfile, wagi rang); testy w `tests/test_mpi.py`; pomiar na BeagleBone do zrobienia (sekcja 4.7) |
+| `src/mpi/main.c` | gotowe: procesy na jednej maszynie i kilka maszyn (hostfile, wagi rang); testy w `tests/test_mpi.py`; pomiary na jednej maszynie (Mac i Windows), uruchomienie na kilku maszynach przygotowane, ale niezmierzone (sekcja 4.7) |
 | Dane testowe, wektory NIST/RFC, `verify.py`, skrypt `run_all.sh` | gotowe |
 | Benchmarki OpenMP (`python/bench_openmp.py`, `python/plot_openmp.py`) | gotowe (sekcja 4.5) |
 | Testy i benchmarki CUDA (`tests/test_cuda.py`, `python/bench_cuda.py`, `python/plot_cuda.py`) | gotowe (sekcja 4.6), wyniki z RTX 3060 |
 | Benchmarki MPI (`python/bench_mpi.py`, `python/plot_mpi.py`) | gotowe (sekcja 4.7), wyniki z Windowsa (`mpi_*`) i Maca (`mpi_Mac_*`) |
-| Pomiary sekwencyjne i OpenSSL na obu maszynach | do zrobienia (sekcja 4.8) |
-| Raport | w trakcie (Overleaf) |
+| Pomiary sekwencyjne i OpenSSL na obu maszynach | gotowe (sekcja 4.8), wyniki z Maca (`baseline_Mac_*`) i Windowsa (`baseline_windows_inside_docker_*`) |
+| Raport | gotowy (Overleaf) |
+
+Spis plików z wynikami (która maszyna, jakie warunki): `results/README.md`.
 
 ## 2. Struktura
 - `src/common/` - wspólny kod: `aes_ctr.c` (AES-CTR), `cli.c` (argumenty), `fileio.c` (I/O z offsetem), `timer.c` (czas i raport GB/s)
@@ -136,6 +138,15 @@ python3 python/plot_cuda.py           # mediany i rozrzut -> results/plots/cuda_
 ```
 `bench_cuda.py` mierzy rozmiar partii (bufora) i rozmiar pliku dla dwóch potoków: `sync` (`--double 0`) i `double` (`--double 1`). Zapisuje czasy H2D, kernela i D2H oraz GB/s samego jądra i całego potoku; konfigurację GPU zapisuje do `results/cuda_bench_env.md`. `plot_cuda.py` rysuje też podział czasu na fazy (`cuda_phases.png`).
 
+Dane w folderze Windows zamontowanym w kontenerze czytają się bardzo wolno (odczyt 100 MB ok. 0,23 s), co ogranicza cały potok. Pomiar z danymi wewnątrz kontenera:
+```
+cp -r /workspace /tmp/aes && cd /tmp/aes
+python3 python/gen_data.py && make cuda
+python3 python/bench_cuda.py --out results/cuda_windows_inside_docker_bench.csv
+python3 python/plot_cuda.py results/cuda_windows_inside_docker_bench.csv
+```
+Potem skopiuj wyniki z `/tmp/aes/results/` z powrotem do `/workspace/results/`. `python3 python/plot_cuda_compare.py` rysuje obie serie na wspólnych wykresach (`results/plots/cuda_docker_compare_*.png`, wymaga `pandas`).
+
 ### 4.7. MPI: procesy i kilka maszyn
 Plik czyta i zapisuje tylko rank 0 (`Scatterv` rozsyła partię, `Gatherv` zbiera wynik), więc pozostałe maszyny nie potrzebują dostępu do plików. `h2d_s` to dystrybucja, `d2h_s` zbieranie, a czasy faz to maksimum po rangach.
 
@@ -145,7 +156,7 @@ make mpi
 pytest tests/test_mpi.py
 mpirun --allow-run-as-root --oversubscribe -n 4 ./build/aes_ctr_mpi --in data/file_10MB.bin --out results/10MB.enc --key $K --counter $C
 ```
-Kilka maszyn (np. BeagleBone): na każdej zbuduj `make mpi` (ta sama wersja OpenMPI, SSH bez hasła, ta sama ścieżka do binarki), skopiuj `scripts/hosts.example` i wpisz adresy:
+Kilka maszyn (np. BeagleBone; w projekcie nie udało się tego zmierzyć, bo kontener w WSL2 nie jest osiągalny z innych maszyn bez dodatkowej konfiguracji sieci): na każdej zbuduj `make mpi` (ta sama wersja OpenMPI, SSH bez hasła, ta sama ścieżka do binarki), skopiuj `scripts/hosts.example` i wpisz adresy:
 ```
 AES_MPI_WEIGHTS=6,1 mpirun --hostfile hosts -x AES_MPI_WEIGHTS -n 2 ./build/aes_ctr_mpi --in ... --out ... --key $K --counter $C
 ```

@@ -4,3 +4,4 @@ mpi4py
 pycuda
 pytest
 matplotlib
+pandas
